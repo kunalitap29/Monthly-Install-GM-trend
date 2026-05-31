@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solar Install Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f5f6fa;--card:#fff;--border:#e2e6ea;
+    --text:#1a1d23;--muted:#6b7280;--accent:#2563eb;
+    --green:#16a34a;--amber:#d97706;--red:#dc2626;
+    --shadow:0 1px 4px rgba(0,0,0,.08);
+  }
+  body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{background:#1e3a5f;color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+  header h1{font-size:18px;font-weight:600;letter-spacing:.01em}
+  header span{font-size:12px;opacity:.7}
+  .top-badge{background:rgba(255,255,255,.15);padding:4px 10px;border-radius:20px;font-size:11px;white-space:nowrap}
+  .main{padding:20px 24px;max-width:1400px;margin:0 auto}
+  .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+  .kpi{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;box-shadow:var(--shadow)}
+  .kpi label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px}
+  .kpi .val{font-size:22px;font-weight:700;line-height:1}
+  .kpi .sub{font-size:11px;color:var(--muted);margin-top:4px}
+  .kpi.blue .val{color:var(--accent)}
+  .kpi.green .val{color:var(--green)}
+  .kpi.amber .val{color:var(--amber)}
+  .kpi.red .val{color:var(--red)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+  .grid3{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
+  @media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;box-shadow:var(--shadow)}
+  .card h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:14px}
+  .filters{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+  .filters label{font-size:12px;color:var(--muted);font-weight:500}
+  select,input[type=text]{border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:13px;background:#fff;color:var(--text);outline:none}
+  select:focus,input:focus{border-color:var(--accent)}
+  .btn-group{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+  .btn-group button{border:none;background:#fff;padding:5px 12px;font-size:12px;cursor:pointer;color:var(--muted);transition:background .15s}
+  .btn-group button.active{background:var(--accent);color:#fff}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;padding:8px 10px;border-bottom:2px solid var(--border);font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+  td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#f9fafb}
+  .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .badge.green{background:#dcfce7;color:#15803d}
+  .badge.amber{background:#fef9c3;color:#92400e}
+  .badge.red{background:#fee2e2;color:#b91c1c}
+  .bar-wrap{background:#f1f5f9;border-radius:4px;height:8px;width:100px;display:inline-block;vertical-align:middle}
+  .bar-fill{height:8px;border-radius:4px;display:block}
+  .sort-arrow{cursor:pointer;user-select:none}
+  .sort-arrow:after{content:' ⇅';opacity:.4;font-size:10px}
+  .sort-arrow.asc:after{content:' ↑';opacity:1}
+  .sort-arrow.desc:after{content:' ↓';opacity:1}
+  .pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:600;background:#e0e7ff;color:#3730a3;margin-right:3px}
+  canvas{max-height:260px}
+  .donut-wrap{position:relative;max-width:280px;margin:0 auto}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;justify-content:center}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+  .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .tab-bar{display:flex;gap:4px;margin-bottom:16px}
+  .tab-bar button{border:none;background:none;padding:6px 14px;font-size:13px;cursor:pointer;color:var(--muted);border-radius:6px;transition:background .15s}
+  .tab-bar button.active{background:var(--accent);color:#fff;font-weight:600}
+  .tab-content{display:none}.tab-content.active{display:block}
+  .search-box{position:relative}
+  .search-box input{padding-left:28px;width:200px}
+  .search-box:before{content:'🔍';position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:11px}
+  footer{text-align:center;padding:16px;color:var(--muted);font-size:11px;margin-top:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>☀️ Solar Install Analytics Dashboard</h1>
+    <span>Monthly Install Data · 30 Projects · FY 2025-26</span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span class="top-badge">📅 Live · Nov–Dec 2025</span>
+    <span class="top-badge">🏗️ 4,660 Install Records</span>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- KPI Row -->
+  <div class="kpi-row">
+    <div class="kpi blue">
+      <label>Total Revenue</label>
+      <div class="val">₹9.15 Cr</div>
+      <div class="sub">30 projects</div>
+    </div>
+    <div class="kpi green">
+      <label>Avg Install GM%</label>
+      <div class="val">34.1%</div>
+      <div class="sub">Gross margin</div>
+    </div>
+    <div class="kpi amber">
+      <label>Avg Install NM%</label>
+      <div class="val">13.8%</div>
+      <div class="sub">Net margin</div>
+    </div>
+    <div class="kpi blue">
+      <label>Total Install Cost</label>
+      <div class="val">₹6.03 Cr</div>
+      <div class="sub">Actual installs</div>
+    </div>
+    <div class="kpi green">
+      <label>Modules Installed</label>
+      <div class="val">₹3.26 Cr</div>
+      <div class="sub">Largest category</div>
+    </div>
+    <div class="kpi">
+      <label>MMS / Structure</label>
+      <div class="val">₹0.89 Cr</div>
+      <div class="sub">2nd largest</div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="grid2">
+    <div class="card">
+      <h2>Revenue vs Install Cost — Top 12 Projects</h2>
+      <canvas id="revChart"></canvas>
+    </div>
+    <div class="card">
+      <h2>Install Cost by Category</h2>
+      <div class="donut-wrap">
+        <canvas id="catChart"></canvas>
+      </div>
+      <div class="legend" id="catLegend"></div>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="card">
+      <h2>Booking vs Design vs Install GM% — All Projects</h2>
+      <canvas id="gmChart"></canvas>
+    </div>
+    <div class="card">
+      <h2>Net Margin (Install) Distribution</h2>
+      <canvas id="nmDist"></canvas>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="card" style="margin-bottom:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px">
+      <h2 style="margin:0">Project-wise Summary</h2>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <div class="search-box">
+          <input type="text" id="searchBox" placeholder="Search project..." oninput="filterTable()">
+        </div>
+        <div class="btn-group" id="gmFilter">
+          <button class="active" onclick="setGmFilter('all',this)">All</button>
+          <button onclick="setGmFilter('high',this)">GM &gt; 38%</button>
+          <button onclick="setGmFilter('low',this)">GM &lt; 30%</button>
+        </div>
+        <select id="sortCol" onchange="renderTable()">
+          <option value="revenue">Sort: Revenue</option>
+          <option value="install_gm">Sort: Install GM%</option>
+          <option value="install_nm">Sort: Install NM%</option>
+          <option value="booking_gm">Sort: Booking GM%</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>SSEID</th>
+            <th>Project Name</th>
+            <th>Revenue (₹)</th>
+            <th>Booking GM%</th>
+            <th>Design GM%</th>
+            <th>Install GM%</th>
+            <th>Install NM%</th>
+            <th>Install Cost</th>
+            <th>Margin Trend</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div id="tableInfo" style="margin-top:10px;font-size:12px;color:var(--muted)"></div>
+  </div>
+
+</div>
+
+<footer>Built with Chart.js · Data: Monthly Install Workbook · Deploy via GitHub Pages</footer>
+
+<script>
+const PROJECTS = [{"sseid":"SSHS_1352","name":"Marudhar Residency Co-Operative Housing Society Limited","revenue":1631200,"booking_cogs":1106791,"booking_gm":32.1,"design_cogs":1077778,"design_gm":33.9,"install_cogs":1078862,"install_gm":33.9,"opex":346219,"booking_nm":10.9,"design_nm":12.7,"install_nm":12.6},{"sseid":"SSHS_1379","name":"Avalon Heights Cooperative Housing Society","revenue":1342849,"booking_cogs":835726,"booking_gm":37.8,"design_cogs":829670,"design_gm":38.2,"install_cogs":821117,"install_gm":38.9,"opex":266937,"booking_nm":17.9,"design_nm":18.3,"install_nm":19.0},{"sseid":"SSHS_1402","name":"Park Grandeur Co-Op Housing Society Limited","revenue":7098082,"booking_cogs":4746817,"booking_gm":33.1,"design_cogs":5164652,"design_gm":27.2,"install_cogs":5408822,"install_gm":23.8,"opex":1283043,"booking_nm":15.0,"design_nm":9.2,"install_nm":5.7},{"sseid":"SSHS_1404","name":"Nakshatra Phase 1 Sahakari Gruchrachna Sanstha Maryadit","revenue":4242200,"booking_cogs":2947870,"booking_gm":30.5,"design_cogs":3313153,"design_gm":21.9,"install_cogs":3075908,"install_gm":27.5,"opex":866864,"booking_nm":10.1,"design_nm":1.5,"install_nm":7.1},{"sseid":"SSHS_1420","name":"Swastik Garden CO OP HSG SOC LTD","revenue":1970700,"booking_cogs":1096046,"booking_gm":44.4,"design_cogs":1136237,"design_gm":42.3,"install_cogs":1178118,"install_gm":40.2,"opex":416140,"booking_nm":23.3,"design_nm":21.2,"install_nm":19.1},{"sseid":"SSHS_1430","name":"Satyam Niranjani Phase 1 Co-Op Hsg Soc Limited","revenue":3165998,"booking_cogs":2166376,"booking_gm":31.6,"design_cogs":2001349,"design_gm":36.8,"install_cogs":2075728,"install_gm":34.4,"opex":712899,"booking_nm":9.1,"design_nm":14.3,"install_nm":11.9},{"sseid":"SSHS_1465","name":"Rose County Co-Operative Housing Society","revenue":3798144,"booking_cogs":2592324,"booking_gm":31.7,"design_cogs":2853291,"design_gm":24.9,"install_cogs":2981198,"install_gm":21.5,"opex":696036,"booking_nm":13.4,"design_nm":6.6,"install_nm":3.2},{"sseid":"SSHS_1468","name":"Simran Majestic Co-Op Hsg Spciety Ltd","revenue":5691260,"booking_cogs":3726257,"booking_gm":34.5,"design_cogs":3495032,"design_gm":38.6,"install_cogs":3559602,"install_gm":37.5,"opex":967970,"booking_nm":17.5,"design_nm":21.6,"install_nm":20.4},{"sseid":"SSHS_1470","name":"Salarpuria Symphony Apartment Owners Association","revenue":11663568,"booking_cogs":7750706,"booking_gm":33.5,"design_cogs":7639337,"design_gm":34.5,"install_cogs":7700763,"install_gm":34.0,"opex":2422241,"booking_nm":12.8,"design_nm":13.7,"install_nm":13.2},{"sseid":"SSHS_1474","name":"Sobha Petunia Apartment Owners Association","revenue":4651560,"booking_cogs":2956073,"booking_gm":36.4,"design_cogs":2971459,"design_gm":36.1,"install_cogs":2977120,"install_gm":36.0,"opex":875024,"booking_nm":17.6,"design_nm":17.3,"install_nm":17.2},{"sseid":"SSHS_1479","name":"Hatkesh Heights","revenue":3030777,"booking_cogs":1911692,"booking_gm":36.9,"design_cogs":1914514,"design_gm":36.8,"install_cogs":1979146,"install_gm":34.7,"opex":548104,"booking_nm":18.8,"design_nm":18.7,"install_nm":16.6},{"sseid":"SSHS_1493","name":"Krishnas Blessing Sahkari Gruhrachana Sanstha Maryadit","revenue":7000015,"booking_cogs":4801050,"booking_gm":31.4,"design_cogs":4788091,"design_gm":31.6,"install_cogs":4858261,"install_gm":30.6,"opex":1575062,"booking_nm":8.9,"design_nm":9.1,"install_nm":8.1},{"sseid":"SSHS_1500","name":"Sachdev Complex Co Operative Housing Society Ltd","revenue":4875120,"booking_cogs":3034428,"booking_gm":37.8,"design_cogs":2888531,"design_gm":40.7,"install_cogs":2946882,"install_gm":39.6,"opex":857716,"booking_nm":20.2,"design_nm":23.2,"install_nm":22.0},{"sseid":"SSHS_1505","name":"Jai Ganesh Samrajya F4 Unit Co Op Hsg Soc Limited","revenue":1047665,"booking_cogs":693443,"booking_gm":33.8,"design_cogs":610274,"design_gm":41.7,"install_cogs":687657,"install_gm":34.4,"opex":208845,"booking_nm":13.9,"design_nm":21.8,"install_nm":14.4},{"sseid":"SSHS_1511","name":"Quality lifestyle Owners Association","revenue":3272400,"booking_cogs":2136955,"booking_gm":34.7,"design_cogs":1969134,"design_gm":39.8,"install_cogs":1963401,"install_gm":40.0,"opex":648752,"booking_nm":14.9,"design_nm":20.0,"install_nm":20.2},{"sseid":"SSHS_1516","name":"Ravi Rachana Co-Operative Housing Society Limited","revenue":2866800,"booking_cogs":1860445,"booking_gm":35.1,"design_cogs":1802814,"design_gm":37.1,"install_cogs":1875854,"install_gm":34.6,"opex":642885,"booking_nm":12.7,"design_nm":14.7,"install_nm":12.1},{"sseid":"SSHS_1518","name":"Sarita Ornate Condominium","revenue":1077300,"booking_cogs":753539,"booking_gm":30.1,"design_cogs":769912,"design_gm":28.5,"install_cogs":781800,"install_gm":27.4,"opex":214660,"booking_nm":10.1,"design_nm":8.6,"install_nm":7.5},{"sseid":"SSHS_1521","name":"Sankalp Vastu Wing A Sahakari Gruhrachana Sanstha Maryadit","revenue":1518000,"booking_cogs":981347,"booking_gm":35.4,"design_cogs":1027541,"design_gm":32.3,"install_cogs":1058036,"install_gm":30.3,"opex":347918,"booking_nm":12.4,"design_nm":9.4,"install_nm":7.4},{"sseid":"SSHS_1528","name":"Regalia Co-Operative Housing Society Limited","revenue":3728300,"booking_cogs":2703001,"booking_gm":27.5,"design_cogs":2703251,"design_gm":27.5,"install_cogs":2715884,"install_gm":27.2,"opex":803944,"booking_nm":5.9,"design_nm":5.9,"install_nm":5.6},{"sseid":"SSHS_1537","name":"Shubhlaksh Residency Sahakari Grucharachana Sanstha Maryit","revenue":1735776,"booking_cogs":1167449,"booking_gm":32.7,"design_cogs":1021583,"design_gm":41.1,"install_cogs":1022027,"install_gm":41.1,"opex":367026,"booking_nm":11.6,"design_nm":20.0,"install_nm":20.0},{"sseid":"SSHS_1540","name":"Pancharatna C Sahakari Gruharachana Sanstha Marayadit","revenue":1088640,"booking_cogs":727681,"booking_gm":33.2,"design_cogs":708881,"design_gm":34.9,"install_cogs":718989,"install_gm":34.0,"opex":222999,"booking_nm":12.7,"design_nm":14.4,"install_nm":13.5},{"sseid":"SSHS_1544","name":"Bhakti Ornate CO OP HSG SOC","revenue":2359238,"booking_cogs":1588424,"booking_gm":32.7,"design_cogs":1514206,"design_gm":35.8,"install_cogs":1512794,"install_gm":35.9,"opex":491203,"booking_nm":11.9,"design_nm":15.0,"install_nm":15.1},{"sseid":"SSHS_1546","name":"Skyi Star Town Building No.7 Cooperative Housing Society Limited","revenue":1173020,"booking_cogs":806719,"booking_gm":31.2,"design_cogs":793425,"design_gm":32.4,"install_cogs":812727,"install_gm":30.7,"opex":219091,"booking_nm":12.5,"design_nm":13.7,"install_nm":12.0},{"sseid":"SSHS_1547","name":"Shiv Parvati","revenue":2246400,"booking_cogs":1411626,"booking_gm":37.2,"design_cogs":1347219,"design_gm":40.0,"install_cogs":1349640,"install_gm":39.9,"opex":406050,"booking_nm":19.1,"design_nm":22.0,"install_nm":21.8},{"sseid":"SSHS_1549","name":"Eco Palms Co-Operative Housing Society Ltd","revenue":1300968,"booking_cogs":894979,"booking_gm":31.2,"design_cogs":894991,"design_gm":31.2,"install_cogs":931301,"install_gm":28.4,"opex":350635,"booking_nm":4.3,"design_nm":4.3,"install_nm":1.5},{"sseid":"SSHS_1551","name":"Sai Datta Paradise B Wing Sahkari Gruhrachana Sanstha Maryadit","revenue":864308,"booking_cogs":588559,"booking_gm":31.9,"design_cogs":560011,"design_gm":35.2,"install_cogs":563862,"install_gm":34.8,"opex":163774,"booking_nm":13.0,"design_nm":16.3,"install_nm":15.8},{"sseid":"SSHS_1552","name":"Grand View 7 Building -H, Co-Operative Housing Society Ltd","revenue":1247465,"booking_cogs":804996,"booking_gm":35.5,"design_cogs":783172,"design_gm":37.2,"install_cogs":786804,"install_gm":36.9,"opex":249575,"booking_nm":15.5,"design_nm":17.2,"install_nm":16.9},{"sseid":"SSHS_1569","name":"Nea CHS","revenue":4698760,"booking_cogs":3143725,"booking_gm":33.1,"design_cogs":3104554,"design_gm":33.9,"install_cogs":3260561,"install_gm":30.6,"opex":1161154,"booking_nm":8.4,"design_nm":9.2,"install_nm":5.9},{"sseid":"SSHS_1570","name":"Mitali HeightsCo Operative Housing Society Limited","revenue":1093500,"booking_cogs":683666,"booking_gm":37.5,"design_cogs":610172,"design_gm":44.2,"install_cogs":621240,"install_gm":43.2,"opex":226406,"booking_nm":16.8,"design_nm":23.5,"install_nm":22.5}];
+
+const CATEGORIES = {"INVERTER":8150033,"MODULE":32646912,"MMS":8932294,"Infra BOS":1281932,"CABLING":4081795,"CABLE TRAY":645612,"ACDB":1331540,"WATER PIPELINE":552469,"Other BOS":2038124,"EARTHING":1643394};
+
+const CAT_COLORS = ['#2563eb','#f59e0b','#10b981','#ef4444','#8b5cf6','#06b6d4','#f97316','#ec4899','#84cc16','#6366f1'];
+
+let gmFilter = 'all';
+let sortDir = -1;
+
+function fmt(n){return'₹'+(n>=1e7?(n/1e7).toFixed(2)+' Cr':n>=1e5?(n/1e5).toFixed(1)+' L':n.toLocaleString('en-IN'))}
+function badge(v){let c=v>=38?'green':v<30?'red':'amber';return`<span class="badge ${c}">${v.toFixed(1)}%</span>`}
+function trendArrow(b,i){
+  let diff=i-b;
+  if(Math.abs(diff)<0.5) return '<span style="color:#6b7280">→</span>';
+  return diff>0?'<span style="color:#16a34a">▲ '+diff.toFixed(1)+'%</span>':'<span style="color:#dc2626">▼ '+Math.abs(diff).toFixed(1)+'%</span>';
+}
+
+function getFiltered(){
+  let q=(document.getElementById('searchBox').value||'').toLowerCase();
+  return PROJECTS.filter(p=>{
+    if(q&&!p.name.toLowerCase().includes(q)&&!p.sseid.toLowerCase().includes(q)) return false;
+    if(gmFilter==='high'&&p.install_gm<38) return false;
+    if(gmFilter==='low'&&p.install_gm>=30) return false;
+    return true;
+  });
+}
+
+function renderTable(){
+  const col=document.getElementById('sortCol').value;
+  let data=getFiltered().sort((a,b)=>(b[col]-a[col]));
+  const tb=document.getElementById('tableBody');
+  tb.innerHTML=data.map(p=>{
+    const bar=`<div class="bar-wrap"><div class="bar-fill" style="width:${Math.min(p.install_gm/60*100,100)}%;background:${p.install_gm>=38?'#16a34a':p.install_gm<30?'#dc2626':'#d97706'}"></div></div>`;
+    return`<tr>
+      <td><span class="pill">${p.sseid}</span></td>
+      <td style="max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${p.name}">${p.name}</td>
+      <td style="font-weight:600">${fmt(p.revenue)}</td>
+      <td>${badge(p.booking_gm)}</td>
+      <td>${badge(p.design_gm)}</td>
+      <td>${badge(p.install_gm)} ${bar}</td>
+      <td>${badge(p.install_nm)}</td>
+      <td style="color:var(--muted)">${fmt(p.install_cogs)}</td>
+      <td>${trendArrow(p.booking_gm,p.install_gm)}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('tableInfo').textContent=`Showing ${data.length} of ${PROJECTS.length} projects`;
+}
+
+function filterTable(){renderTable()}
+function setGmFilter(f,btn){
+  gmFilter=f;
+  document.querySelectorAll('#gmFilter button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+
+// Revenue chart
+const top12=PROJECTS.slice().sort((a,b)=>b.revenue-a.revenue).slice(0,12);
+new Chart(document.getElementById('revChart'),{
+  type:'bar',
+  data:{
+    labels:top12.map(p=>p.sseid),
+    datasets:[
+      {label:'Revenue',data:top12.map(p=>p.revenue),backgroundColor:'rgba(37,99,235,0.7)',borderRadius:4,order:1},
+      {label:'Install Cost',data:top12.map(p=>p.install_cogs),backgroundColor:'rgba(16,185,129,0.6)',borderRadius:4,order:2}
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{labels:{font:{size:11}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmt(c.raw)}}},
+    scales:{
+      x:{ticks:{font:{size:9}}},
+      y:{ticks:{callback:v=>fmt(v),font:{size:10}},grid:{color:'#f1f5f9'}}
+    }
+  }
+});
+
+// Category donut
+const catLabels=Object.keys(CATEGORIES);
+const catVals=Object.values(CATEGORIES);
+new Chart(document.getElementById('catChart'),{
+  type:'doughnut',
+  data:{labels:catLabels,datasets:[{data:catVals,backgroundColor:CAT_COLORS,borderWidth:2,borderColor:'#fff'}]},
+  options:{
+    responsive:true,maintainAspectRatio:true,cutout:'62%',
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+fmt(c.raw)}}}
+  }
+});
+const leg=document.getElementById('catLegend');
+catLabels.forEach((l,i)=>{
+  leg.innerHTML+=`<div class="legend-item"><div class="legend-dot" style="background:${CAT_COLORS[i]}"></div>${l}</div>`;
+});
+
+// GM comparison chart
+const sorted=PROJECTS.slice().sort((a,b)=>b.install_gm-a.install_gm);
+new Chart(document.getElementById('gmChart'),{
+  type:'bar',
+  data:{
+    labels:sorted.map(p=>p.sseid),
+    datasets:[
+      {label:'Booking GM%',data:sorted.map(p=>p.booking_gm),backgroundColor:'rgba(99,102,241,0.6)',borderRadius:3},
+      {label:'Design GM%',data:sorted.map(p=>p.design_gm),backgroundColor:'rgba(245,158,11,0.6)',borderRadius:3},
+      {label:'Install GM%',data:sorted.map(p=>p.install_gm),backgroundColor:'rgba(16,185,129,0.8)',borderRadius:3}
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{labels:{font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.raw+'%'}}},
+    scales:{
+      x:{ticks:{font:{size:8}}},
+      y:{ticks:{callback:v=>v+'%',font:{size:10}},grid:{color:'#f1f5f9'},min:0,max:55}
+    }
+  }
+});
+
+// NM distribution histogram
+const bins=[0,5,10,15,20,25,30];
+const binLabels=['0–5%','5–10%','10–15%','15–20%','20–25%','>25%'];
+const binCounts=new Array(6).fill(0);
+PROJECTS.forEach(p=>{
+  const nm=p.install_nm;
+  if(nm<5) binCounts[0]++;
+  else if(nm<10) binCounts[1]++;
+  else if(nm<15) binCounts[2]++;
+  else if(nm<20) binCounts[3]++;
+  else if(nm<25) binCounts[4]++;
+  else binCounts[5]++;
+});
+new Chart(document.getElementById('nmDist'),{
+  type:'bar',
+  data:{
+    labels:binLabels,
+    datasets:[{label:'Projects',data:binCounts,backgroundColor:['#ef4444','#f97316','#f59e0b','#84cc16','#10b981','#2563eb'],borderRadius:6}]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{ticks:{font:{size:10}}},
+      y:{ticks:{stepSize:1,font:{size:10}},grid:{color:'#f1f5f9'},title:{display:true,text:'# Projects',font:{size:10}}}
+    }
+  }
+});
+
+renderTable();
+</script>
+</body>
+</html>
